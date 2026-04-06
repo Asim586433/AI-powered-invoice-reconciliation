@@ -1,0 +1,1563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>InvoiceAI — Smart Reconciliation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#050a14;--surface:#0a1628;--surface2:#0f1f3a;--surface3:#142744;
+  --border:#1a3050;--border2:#1e3a5f;
+  --text:#e2e8f0;--text2:#94a3b8;--text3:#64748b;
+  --accent:#06b6d4;--accent2:#0891b2;--accent3:#0e7490;
+  --green:#10b981;--green2:#059669;
+  --amber:#f59e0b;--amber2:#d97706;
+  --red:#ef4444;--red2:#dc2626;
+  --purple:#8b5cf6;--purple2:#7c3aed;
+  --pink:#ec4899;
+  --radius:12px;--radius-sm:8px;--radius-xs:6px;
+}
+html{font-size:15px}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+code,.mono{font-family:'JetBrains Mono',monospace}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:10px}
+::-webkit-scrollbar-thumb:hover{background:var(--border2)}
+
+/* ── Layout ───────────────────────────────────── */
+.app{display:flex;min-height:100vh}
+.sidebar{width:260px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;position:fixed;top:0;left:0;bottom:0;z-index:100;transition:transform .3s}
+.sidebar-logo{padding:24px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px}
+.sidebar-logo .icon{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--purple));display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800;color:#fff;letter-spacing:-1px}
+.sidebar-logo h1{font-size:1.1rem;font-weight:700;color:#fff;letter-spacing:-.3px}
+.sidebar-logo p{font-size:.7rem;color:var(--text3);margin-top:1px}
+.sidebar-nav{flex:1;padding:16px 12px;display:flex;flex-direction:column;gap:4px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:var(--radius-sm);font-size:.85rem;font-weight:500;color:var(--text2);cursor:pointer;transition:all .15s;border:1px solid transparent;user-select:none}
+.nav-item:hover{background:var(--surface2);color:var(--text)}
+.nav-item.active{background:rgba(6,182,212,.1);color:var(--accent);border-color:rgba(6,182,212,.2)}
+.nav-item svg{width:18px;height:18px;flex-shrink:0}
+.nav-section{font-size:.65rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);padding:16px 14px 6px}
+.sidebar-footer{padding:16px 20px;border-top:1px solid var(--border);display:flex;align-items:center;gap:8px;font-size:.72rem;color:var(--text3)}
+.sidebar-footer .dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px rgba(16,185,129,.5)}
+
+.main{flex:1;margin-left:260px;min-height:100vh}
+.page-header{padding:32px 40px 0;display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.page-header h1{font-size:1.6rem;font-weight:800;color:#fff;letter-spacing:-.5px}
+.page-header p{font-size:.85rem;color:var(--text3);margin-top:4px}
+.page-body{padding:24px 40px 40px}
+.page-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+
+/* ── Buttons ──────────────────────────────────── */
+.btn{display:inline-flex;align-items:center;gap:7px;padding:9px 18px;border-radius:var(--radius-sm);font-size:.82rem;font-weight:600;cursor:pointer;transition:all .15s;border:1px solid transparent;white-space:nowrap}
+.btn svg{width:16px;height:16px}
+.btn-primary{background:var(--accent);color:#fff;border-color:var(--accent2)}
+.btn-primary:hover{background:var(--accent2);transform:translateY(-1px);box-shadow:0 4px 20px rgba(6,182,212,.3)}
+.btn-secondary{background:var(--surface2);color:var(--text2);border-color:var(--border)}
+.btn-secondary:hover{background:var(--surface3);color:var(--text)}
+.btn-ghost{background:transparent;color:var(--text2);border-color:var(--border)}
+.btn-ghost:hover{background:var(--surface2);color:var(--text)}
+.btn-success{background:rgba(16,185,129,.15);color:var(--green);border-color:rgba(16,185,129,.25)}
+.btn-success:hover{background:rgba(16,185,129,.25)}
+.btn-danger{background:rgba(239,68,68,.15);color:var(--red);border-color:rgba(239,68,68,.25)}
+.btn-danger:hover{background:rgba(239,68,68,.25)}
+.btn-sm{padding:6px 12px;font-size:.75rem}
+.btn-icon{padding:8px;border-radius:var(--radius-xs)}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none!important}
+.btn .spinner{width:14px;height:14px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── Cards ────────────────────────────────────── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.card-header{padding:18px 22px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.card-header h3{font-size:.9rem;font-weight:600;color:var(--text)}
+.card-body{padding:22px}
+
+/* ── Stats Grid ───────────────────────────────── */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:22px;position:relative;overflow:hidden;transition:transform .2s,box-shadow .2s}
+.stat-card:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.stat-card.cyan::before{background:linear-gradient(90deg,var(--accent),var(--purple))}
+.stat-card.green::before{background:linear-gradient(90deg,var(--green),var(--accent))}
+.stat-card.amber::before{background:linear-gradient(90deg,var(--amber),var(--red))}
+.stat-card.purple::before{background:linear-gradient(90deg,var(--purple),var(--pink))}
+.stat-label{font-size:.75rem;font-weight:500;color:var(--text3);text-transform:uppercase;letter-spacing:.04em}
+.stat-value{font-size:2rem;font-weight:800;color:#fff;margin:8px 0 4px;font-family:'JetBrains Mono',monospace;letter-spacing:-1px}
+.stat-sub{font-size:.75rem;color:var(--text3)}
+.stat-icon{position:absolute;top:20px;right:20px;width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px}
+.stat-icon.cyan{background:rgba(6,182,212,.12);color:var(--accent)}
+.stat-icon.green{background:rgba(16,185,129,.12);color:var(--green)}
+.stat-icon.amber{background:rgba(245,158,11,.12);color:var(--amber)}
+.stat-icon.purple{background:rgba(139,92,246,.12);color:var(--purple)}
+
+/* ── Charts ───────────────────────────────────── */
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}
+.chart-container{position:relative}
+.chart-container canvas{width:100%!important;height:250px!important}
+
+/* ── Table ────────────────────────────────────── */
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+thead th{font-size:.7rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);padding:12px 16px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap;position:sticky;top:0;background:var(--surface);z-index:2}
+tbody tr{border-bottom:1px solid rgba(26,48,80,.5);transition:background .1s;cursor:pointer}
+tbody tr:hover{background:var(--surface2)}
+tbody td{padding:14px 16px;font-size:.82rem;vertical-align:middle}
+.td-vendor{font-weight:600;color:#fff}
+.td-id{font-family:'JetBrains Mono',monospace;font-size:.75rem;color:var(--text3)}
+.td-amount{font-family:'JetBrains Mono',monospace;font-weight:600}
+.td-amount.positive{color:var(--green)}
+.td-amount.negative{color:var(--red)}
+
+/* ── Badges ───────────────────────────────────── */
+.badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:20px;font-size:.7rem;font-weight:600;letter-spacing:.02em}
+.badge-high{background:rgba(16,185,129,.15);color:#34d399;border:1px solid rgba(16,185,129,.25)}
+.badge-medium{background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.25)}
+.badge-low{background:rgba(239,68,68,.15);color:#f87171;border:1px solid rgba(239,68,68,.25)}
+.badge-pending{background:rgba(245,158,11,.12);color:var(--amber);border:1px solid rgba(245,158,11,.2)}
+.badge-approved{background:rgba(16,185,129,.12);color:var(--green);border:1px solid rgba(16,185,129,.2)}
+.badge-rejected{background:rgba(239,68,68,.12);color:var(--red);border:1px solid rgba(239,68,68,.2)}
+.badge-exact{background:rgba(6,182,212,.12);color:var(--accent);border:1px solid rgba(6,182,212,.2)}
+.badge-fuzzy{background:rgba(139,92,246,.12);color:var(--purple);border:1px solid rgba(139,92,246,.2)}
+.badge-partial{background:rgba(245,158,11,.12);color:var(--amber);border:1px solid rgba(245,158,11,.2)}
+
+/* ── Upload Zone ──────────────────────────────── */
+.upload-zone{border:2px dashed var(--border);border-radius:var(--radius);padding:48px 24px;text-align:center;cursor:pointer;transition:all .25s;position:relative}
+.upload-zone:hover,.upload-zone.dragover{border-color:var(--accent);background:rgba(6,182,212,.04)}
+.upload-zone .uz-icon{width:56px;height:56px;border-radius:14px;background:var(--surface2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;margin:0 auto 16px;font-size:24px}
+.upload-zone h4{font-size:.95rem;font-weight:600;color:var(--text);margin-bottom:6px}
+.upload-zone p{font-size:.78rem;color:var(--text3)}
+.upload-zone input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.upload-zone.success{border-color:var(--green);background:rgba(16,185,129,.04)}
+.upload-zone.error{border-color:var(--red);background:rgba(239,68,68,.04)}
+
+/* ── Upload Cards ─────────────────────────────── */
+.upload-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+
+/* ── Filters ──────────────────────────────────── */
+.filter-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.filter-btn{padding:6px 14px;border-radius:20px;font-size:.75rem;font-weight:500;cursor:pointer;transition:all .15s;border:1px solid var(--border);background:transparent;color:var(--text2)}
+.filter-btn:hover{background:var(--surface2);color:var(--text)}
+.filter-btn.active{background:rgba(6,182,212,.12);color:var(--accent);border-color:rgba(6,182,212,.3)}
+select.filter-select{padding:7px 12px;border-radius:var(--radius-xs);font-size:.78rem;background:var(--surface2);color:var(--text);border:1px solid var(--border);cursor:pointer;outline:none}
+select.filter-select:focus{border-color:var(--accent)}
+
+/* ── Score Bars ───────────────────────────────── */
+.score-bar{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.score-bar .label{width:90px;font-size:.72rem;color:var(--text3);flex-shrink:0}
+.score-bar .bar{flex:1;height:6px;background:var(--surface3);border-radius:3px;overflow:hidden}
+.score-bar .fill{height:100%;border-radius:3px;transition:width .6s ease}
+.score-bar .val{width:36px;text-align:right;font-size:.72rem;font-family:'JetBrains Mono',monospace;color:var(--text2)}
+
+/* ── Expanded Row ─────────────────────────────── */
+.expanded-row{background:var(--surface2)!important;cursor:default!important}
+.expanded-row:hover{background:var(--surface2)!important}
+.expanded-content{padding:20px 16px;display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.expanded-section h4{font-size:.7rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);margin-bottom:12px}
+.detail-row{display:flex;justify-content:space-between;padding:4px 0;font-size:.8rem}
+.detail-row .k{color:var(--text3)}
+.detail-row .v{color:var(--text);font-weight:500}
+
+/* ── Toast ────────────────────────────────────── */
+.toast-container{position:fixed;top:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:8px}
+.toast{padding:14px 20px;border-radius:var(--radius-sm);font-size:.82rem;font-weight:500;animation:slideIn .3s ease;box-shadow:0 8px 30px rgba(0,0,0,.4);max-width:380px;display:flex;align-items:center;gap:10px}
+.toast.success{background:rgba(16,185,129,.15);border:1px solid rgba(16,185,129,.3);color:var(--green)}
+.toast.error{background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.3);color:var(--red)}
+.toast.info{background:rgba(6,182,212,.15);border:1px solid rgba(6,182,212,.3);color:var(--accent)}
+@keyframes slideIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+
+/* ── Empty State ──────────────────────────────── */
+.empty-state{text-align:center;padding:60px 20px}
+.empty-state .es-icon{font-size:48px;margin-bottom:16px;opacity:.5}
+.empty-state h3{font-size:1rem;font-weight:600;color:var(--text2);margin-bottom:6px}
+.empty-state p{font-size:.82rem;color:var(--text3);max-width:400px;margin:0 auto}
+
+/* ── How It Works ─────────────────────────────── */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:20px}
+.step{display:flex;gap:12px}
+.step-num{width:32px;height:32px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:700;color:var(--accent);flex-shrink:0;font-family:'JetBrains Mono',monospace}
+.step h4{font-size:.82rem;font-weight:600;color:var(--text);margin-bottom:2px}
+.step p{font-size:.72rem;color:var(--text3);line-height:1.4}
+
+/* ── Settings ─────────────────────────────────── */
+.settings-section{margin-bottom:24px}
+.settings-section h2{font-size:1rem;font-weight:700;color:#fff;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.settings-section h2 svg{width:18px;height:18px;color:var(--text3)}
+.form-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.form-group label{display:block;font-size:.75rem;font-weight:500;color:var(--text2);margin-bottom:6px}
+.form-group input{width:100%;padding:9px 14px;border-radius:var(--radius-xs);font-size:.82rem;background:var(--surface2);color:var(--text);border:1px solid var(--border);outline:none;transition:border-color .15s;font-family:'JetBrains Mono',monospace}
+.form-group input:focus{border-color:var(--accent)}
+.form-group input::placeholder{color:var(--text3)}
+.integration-card{display:flex;align-items:center;justify-content:space-between;padding:20px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:12px}
+.integration-left{display:flex;align-items:center;gap:14px}
+.integration-icon{width:42px;height:42px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800}
+.integration-icon.xero{background:rgba(6,182,212,.12);color:var(--accent)}
+.integration-icon.qb{background:rgba(16,185,129,.12);color:var(--green)}
+.integration-info h3{font-size:.88rem;font-weight:600;color:#fff}
+.integration-info p{font-size:.72rem;color:var(--text3);margin-top:2px}
+.integration-actions{display:flex;gap:8px;align-items:center}
+
+/* ── Progress Ring ────────────────────────────── */
+.progress-ring{position:relative;width:120px;height:120px;margin:0 auto}
+.progress-ring svg{transform:rotate(-90deg)}
+.progress-ring .ring-bg{fill:none;stroke:var(--surface3);stroke-width:8}
+.progress-ring .ring-fg{fill:none;stroke-width:8;stroke-linecap:round;transition:stroke-dashoffset 1s ease}
+.progress-ring .ring-text{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.progress-ring .ring-pct{font-size:1.5rem;font-weight:800;font-family:'JetBrains Mono',monospace;color:#fff}
+.progress-ring .ring-label{font-size:.65rem;color:var(--text3)}
+
+/* ── Animations ───────────────────────────────── */
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.fade-in{animation:fadeIn .4s ease forwards}
+.fade-in-d1{animation-delay:.05s;opacity:0}
+.fade-in-d2{animation-delay:.1s;opacity:0}
+.fade-in-d3{animation-delay:.15s;opacity:0}
+.fade-in-d4{animation-delay:.2s;opacity:0}
+
+/* ── Responsive ───────────────────────────────── */
+@media(max-width:1024px){
+  .sidebar{transform:translateX(-100%)}
+  .sidebar.open{transform:translateX(0)}
+  .main{margin-left:0}
+  .charts-grid,.upload-grid{grid-template-columns:1fr}
+  .steps{grid-template-columns:1fr 1fr}
+  .form-grid{grid-template-columns:1fr}
+  .expanded-content{grid-template-columns:1fr}
+  .page-header,.page-body{padding-left:20px;padding-right:20px}
+}
+.mobile-toggle{display:none;position:fixed;top:16px;left:16px;z-index:200;width:40px;height:40px;border-radius:10px;background:var(--surface);border:1px solid var(--border);align-items:center;justify-content:center;cursor:pointer;color:var(--text2)}
+@media(max-width:1024px){.mobile-toggle{display:flex}}
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:90}
+.overlay.show{display:block}
+
+/* ── Match count bar ──────────────────────────── */
+.match-count-bar{display:flex;align-items:center;gap:12px;padding:14px 22px;border-bottom:1px solid var(--border);background:var(--surface)}
+.match-count-bar .mc-icon{color:var(--accent)}
+.match-count-bar .mc-text{font-size:.82rem;font-weight:500;color:var(--text2)}
+.match-count-bar .mc-text strong{color:#fff}
+
+/* ── Sparkline ────────────────────────────────── */
+.sparkline-row{display:flex;gap:16px;margin-top:20px}
+.sparkline-card{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px}
+.sparkline-card h4{font-size:.75rem;font-weight:500;color:var(--text3);margin-bottom:10px}
+.sparkline-card canvas{width:100%!important;height:60px!important}
+</style>
+</head>
+<body>
+
+<div class="toast-container" id="toasts"></div>
+<button class="mobile-toggle" onclick="toggleSidebar()">
+  <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+</button>
+<div class="overlay" id="overlay" onclick="toggleSidebar()"></div>
+
+<div class="app">
+<!-- ═══ SIDEBAR ═══ -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <div class="icon">AI</div>
+    <div><h1>InvoiceAI</h1><p>Smart Reconciliation</p></div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section">Main</div>
+    <div class="nav-item active" data-page="dashboard" onclick="navigate('dashboard')">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      Dashboard
+    </div>
+    <div class="nav-item" data-page="upload" onclick="navigate('upload')">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+      Upload Data
+    </div>
+    <div class="nav-item" data-page="review" onclick="navigate('review')">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+      Review Matches
+    </div>
+    <div class="nav-section">System</div>
+    <div class="nav-item" data-page="settings" onclick="navigate('settings')">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+      Settings
+    </div>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="dot"></div>
+    <span>v1.0.0 — Production MVP</span>
+  </div>
+</aside>
+
+<!-- ═══ MAIN CONTENT ═══ -->
+<div class="main">
+
+<!-- ── DASHBOARD PAGE ───────────────────────────── -->
+<div class="page" id="page-dashboard">
+  <div class="page-header">
+    <div>
+      <h1>Dashboard</h1>
+      <p>AI-powered invoice reconciliation overview</p>
+    </div>
+    <div class="page-actions">
+      <button class="btn btn-secondary" id="btn-train" onclick="trainModel()">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zM12 6v6l4 2"/></svg>
+        Train Model
+      </button>
+      <button class="btn btn-primary" id="btn-match" onclick="runAutoMatch()">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        Run Auto-Match
+      </button>
+      <button class="btn btn-ghost btn-icon" onclick="refreshDashboard()" title="Refresh">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="page-body">
+    <div class="stats-grid" id="stats-grid"></div>
+    <div class="charts-grid" id="charts-grid"></div>
+  </div>
+</div>
+
+<!-- ── UPLOAD PAGE ──────────────────────────────── -->
+<div class="page" id="page-upload" style="display:none">
+  <div class="page-header">
+    <div>
+      <h1>Upload Data</h1>
+      <p>Import invoices and bank transactions to begin reconciliation</p>
+    </div>
+  </div>
+  <div class="page-body">
+    <div class="upload-grid">
+      <div class="card">
+        <div class="card-header">
+          <h3 style="display:flex;align-items:center;gap:8px">
+            <span style="color:var(--accent)">📄</span> Invoices
+          </h3>
+        </div>
+        <div class="card-body">
+          <div class="upload-zone" id="uz-invoices" ondrop="handleDrop(event,'invoices')" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)">
+            <input type="file" accept=".csv" onchange="handleFileSelect(event,'invoices')">
+            <div class="uz-icon">📄</div>
+            <h4>Drop invoice CSV here</h4>
+            <p>or click to browse — invoice_id, vendor_name, invoice_amount, invoice_date</p>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <h3 style="display:flex;align-items:center;gap:8px">
+            <span style="color:var(--green)">💳</span> Bank Transactions
+          </h3>
+        </div>
+        <div class="card-body">
+          <div class="upload-zone" id="uz-transactions" ondrop="handleDrop(event,'transactions')" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)">
+            <input type="file" accept=".csv" onchange="handleFileSelect(event,'transactions')">
+            <div class="uz-icon">💳</div>
+            <h4>Drop transaction CSV here</h4>
+            <p>or click to browse — transaction_id, description, amount, transaction_date</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div style="margin-top:20px">
+      <div class="card">
+        <div class="card-body">
+          <h3 style="font-size:.9rem;font-weight:600;color:#fff;margin-bottom:16px">How It Works</h3>
+          <div class="steps">
+            <div class="step"><div class="step-num">1</div><div><h4>Upload Invoices</h4><p>Import from CSV, Xero, or QuickBooks</p></div></div>
+            <div class="step"><div class="step-num">2</div><div><h4>Upload Transactions</h4><p>Import bank transactions from CSV</p></div></div>
+            <div class="step"><div class="step-num">3</div><div><h4>AI Auto-Match</h4><p>Fuzzy logic + ML matches pairs</p></div></div>
+            <div class="step"><div class="step-num">4</div><div><h4>Review & Approve</h4><p>AI learns from your decisions</p></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div style="margin-top:20px">
+      <div class="card" style="border-color:rgba(6,182,212,.25);background:rgba(6,182,212,.03)">
+        <div class="card-body" style="display:flex;align-items:flex-start;gap:14px">
+          <span style="font-size:24px">🗄️</span>
+          <div>
+            <p style="font-size:.85rem;font-weight:600;color:var(--accent)">No data? Generate sample data!</p>
+            <p style="font-size:.78rem;color:var(--text3);margin-top:4px">Click the button below to generate 200 sample invoices and 200 sample bank transactions with realistic data.</p>
+            <button class="btn btn-primary" style="margin-top:12px" onclick="generateSampleData()">
+              <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+              Generate Sample Data
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── REVIEW PAGE ──────────────────────────────── -->
+<div class="page" id="page-review" style="display:none">
+  <div class="page-header">
+    <div>
+      <h1>Review Matches</h1>
+      <p>Review AI-generated matches and approve or reject them</p>
+    </div>
+    <div class="page-actions">
+      <select class="filter-select" id="confidence-filter" onchange="renderReviewTable()">
+        <option value="">All confidence levels</option>
+        <option value="0.85">High (≥85%)</option>
+        <option value="0.60">Medium (≥60%)</option>
+        <option value="0.0">All (including low)</option>
+      </select>
+      <select class="filter-select" id="status-filter" onchange="renderReviewTable()">
+        <option value="">All statuses</option>
+        <option value="pending">Pending</option>
+        <option value="approved">Approved</option>
+        <option value="rejected">Rejected</option>
+      </select>
+      <button class="btn btn-ghost btn-icon" onclick="renderReviewTable()" title="Refresh">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="page-body">
+    <div class="card" id="review-card"></div>
+  </div>
+</div>
+
+<!-- ── SETTINGS PAGE ────────────────────────────── -->
+<div class="page" id="page-settings" style="display:none">
+  <div class="page-header">
+    <div>
+      <h1>Settings</h1>
+      <p>Configure integrations and application settings</p>
+    </div>
+  </div>
+  <div class="page-body">
+    <div class="settings-section">
+      <h2>
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>
+        Accounting Integrations
+      </h2>
+      <div class="integration-card">
+        <div class="integration-left">
+          <div class="integration-icon xero">X</div>
+          <div class="integration-info">
+            <h3>Xero</h3>
+            <p>Sync invoices and bank transactions from Xero</p>
+          </div>
+        </div>
+        <div class="integration-actions">
+          <span class="badge badge-low">Not Connected</span>
+          <button class="btn btn-secondary btn-sm" onclick="toast('Configure Xero API credentials in .env file','info')">Connect</button>
+        </div>
+      </div>
+      <div class="integration-card">
+        <div class="integration-left">
+          <div class="integration-icon qb">QB</div>
+          <div class="integration-info">
+            <h3>QuickBooks</h3>
+            <p>Sync invoices and bank transactions from QuickBooks Online</p>
+          </div>
+        </div>
+        <div class="integration-actions">
+          <span class="badge badge-low">Not Connected</span>
+          <button class="btn btn-secondary btn-sm" onclick="toast('Configure QuickBooks API credentials in .env file','info')">Connect</button>
+        </div>
+      </div>
+    </div>
+    <div class="settings-section">
+      <h2>
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+        API Configuration
+      </h2>
+      <div class="form-grid">
+        <div class="form-group"><label>Xero Client ID</label><input type="text" placeholder="Not configured"></div>
+        <div class="form-group"><label>Xero Client Secret</label><input type="text" placeholder="Not configured"></div>
+        <div class="form-group"><label>Xero Redirect URI</label><input type="text" value="http://localhost:8000/api/integrations/xero/callback" readonly></div>
+      </div>
+      <div class="form-grid" style="margin-top:12px">
+        <div class="form-group"><label>QuickBooks Client ID</label><input type="text" placeholder="Not configured"></div>
+        <div class="form-group"><label>QuickBooks Client Secret</label><input type="text" placeholder="Not configured"></div>
+        <div class="form-group"><label>QuickBooks Redirect URI</label><input type="text" value="http://localhost:8000/api/integrations/quickbooks/callback" readonly></div>
+      </div>
+    </div>
+    <div class="settings-section">
+      <h2>
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        AI Matching Configuration
+      </h2>
+      <div class="form-grid">
+        <div class="form-group"><label>Date Tolerance (days)</label><input type="number" value="5" id="cfg-date-tol"></div>
+        <div class="form-group"><label>Amount Tolerance (%)</label><input type="number" value="2" id="cfg-amt-tol"></div>
+        <div class="form-group"><label>Min Confidence (%)</label><input type="number" value="60" id="cfg-min-conf"></div>
+      </div>
+    </div>
+    <div class="settings-section">
+      <h2>
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 20V10M18 20V4M6 20v-4"/></svg>
+        Data Management
+      </h2>
+      <div style="display:flex;gap:12px">
+        <button class="btn btn-danger" onclick="clearAllData()">Clear All Data</button>
+        <button class="btn btn-secondary" onclick="exportData()">Export Data as JSON</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /main -->
+</div><!-- /app -->
+
+<script>
+// ══════════════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════════════
+const STATE = {
+  invoices: [],
+  transactions: [],
+  matches: [],
+  feedback: [],
+  modelWeights: { amount: 0.35, date: 0.20, vendor: 0.30, invNum: 0.15 },
+  modelTrained: false,
+  currentPage: 'dashboard',
+  expandedMatch: null,
+};
+
+// ══════════════════════════════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════════════════════════════
+function navigate(page) {
+  document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + page).style.display = 'block';
+  document.querySelector(`.nav-item[data-page="${page}"]`).classList.add('active');
+  STATE.currentPage = page;
+  if (page === 'dashboard') refreshDashboard();
+  if (page === 'review') renderReviewTable();
+  if (window.innerWidth <= 1024) toggleSidebar();
+}
+
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+  document.getElementById('overlay').classList.toggle('show');
+}
+
+// ══════════════════════════════════════════════════════════════
+// TOAST NOTIFICATIONS
+// ══════════════════════════════════════════════════════════════
+function toast(msg, type = 'success') {
+  const container = document.getElementById('toasts');
+  const icons = { success: '✓', error: '✗', info: 'ℹ' };
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.innerHTML = `<span>${icons[type] || ''}</span> ${msg}`;
+  container.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateX(50px)'; el.style.transition = '.3s'; setTimeout(() => el.remove(), 300); }, 3500);
+}
+
+// ══════════════════════════════════════════════════════════════
+// FUZZY STRING MATCHING
+// ══════════════════════════════════════════════════════════════
+function normalizeStr(s) {
+  return s.toLowerCase().replace(/[^a-z0-9\s]/g, '').replace(/\s+/g, ' ').trim();
+}
+
+function levenshtein(a, b) {
+  const m = a.length, n = b.length;
+  if (m === 0) return n; if (n === 0) return m;
+  const dp = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
+  for (let i = 0; i <= m; i++) dp[i][0] = i;
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+  for (let i = 1; i <= m; i++)
+    for (let j = 1; j <= n; j++)
+      dp[i][j] = a[i - 1] === b[j - 1] ? dp[i - 1][j - 1] : 1 + Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]);
+  return dp[m][n];
+}
+
+function tokenSortRatio(a, b) {
+  const sa = normalizeStr(a).split(' ').sort().join(' ');
+  const sb = normalizeStr(b).split(' ').sort().join(' ');
+  const maxLen = Math.max(sa.length, sb.length);
+  if (maxLen === 0) return 1;
+  return 1 - levenshtein(sa, sb) / maxLen;
+}
+
+function partialRatio(a, b) {
+  const sa = normalizeStr(a), sb = normalizeStr(b);
+  if (sa.length === 0 || sb.length === 0) return 0;
+  const shorter = sa.length <= sb.length ? sa : sb;
+  const longer = sa.length > sb.length ? sa : sb;
+  let best = 0;
+  for (let i = 0; i <= longer.length - shorter.length; i++) {
+    const sub = longer.substring(i, i + shorter.length);
+    const dist = levenshtein(shorter, sub);
+    const ratio = 1 - dist / shorter.length;
+    if (ratio > best) best = ratio;
+  }
+  return best;
+}
+
+function tokenSetRatio(a, b) {
+  const sa = new Set(normalizeStr(a).split(' ').filter(t => t.length > 1));
+  const sb = new Set(normalizeStr(b).split(' ').filter(t => t.length > 1));
+  const intersection = [...sa].filter(x => sb.has(x));
+  const union = new Set([...sa, ...sb]);
+  return union.size === 0 ? 0 : intersection.length / union.size;
+}
+
+function vendorSimilarity(vendor, description) {
+  const v = normalizeStr(vendor), d = normalizeStr(description);
+  if (!v || !d) return 0;
+  if (d.includes(v)) return 1.0;
+  const tokens = v.split(' ').filter(t => t.length > 2);
+  if (tokens.length > 0) {
+    const matched = tokens.filter(t => d.includes(t)).length;
+    if (matched / tokens.length >= 0.7) return 0.9;
+  }
+  return Math.max(tokenSortRatio(v, d), partialRatio(v, d), tokenSetRatio(v, d));
+}
+
+function amountScore(invAmt, txnAmt) {
+  if (invAmt === 0) return 0;
+  const diff = Math.abs(invAmt - txnAmt);
+  const pct = diff / Math.abs(invAmt);
+  if (diff === 0) return 1.0;
+  if (diff <= 1) return Math.max(0.5, 1 - diff);
+  if (pct <= 0.02) return Math.max(0.3, 1 - (pct / 0.02) * 0.7);
+  if (pct <= 0.10) return Math.max(0, 0.3 - (pct - 0.02) / 0.08 * 0.3);
+  return 0;
+}
+
+function dateScore(d1, d2, maxDays = 5) {
+  const diff = Math.abs((new Date(d1) - new Date(d2)) / 86400000);
+  if (diff === 0) return 1.0;
+  if (diff <= maxDays) return 1 - (diff / maxDays) * 0.5;
+  if (diff <= maxDays * 2) return Math.max(0, 0.5 - (diff - maxDays) / maxDays * 0.5);
+  return 0;
+}
+
+function invoiceNumScore(invId, desc) {
+  const d = normalizeStr(desc), inv = normalizeStr(invId);
+  if (!inv || inv.length < 3) return 0.5;
+  if (d.includes(inv)) return 1.0;
+  const nums = inv.match(/\d+/g) || [];
+  const descNums = d.match(/\d+/g) || [];
+  if (nums.length && descNums.length) {
+    for (const n of nums) {
+      if (n.length >= 4 && descNums.join('').includes(n)) return 0.8;
+    }
+  }
+  return 0.3;
+}
+
+// ══════════════════════════════════════════════════════════════
+// AI MATCHING ENGINE
+// ══════════════════════════════════════════════════════════════
+function computeFeatures(inv, txn) {
+  return {
+    amount: amountScore(inv.invoice_amount, txn.amount),
+    date: dateScore(inv.invoice_date, txn.transaction_date),
+    vendor: vendorSimilarity(inv.vendor_name, txn.description),
+    invNum: invoiceNumScore(inv.invoice_id, txn.description),
+  };
+}
+
+function computeConfidence(features) {
+  const w = STATE.modelWeights;
+  return Math.min(1, Math.max(0,
+    features.amount * w.amount +
+    features.date * w.date +
+    features.vendor * w.vendor +
+    features.invNum * w.invNum
+  ));
+}
+
+function classifyMatch(confidence, features) {
+  if (confidence >= 0.90 && features.amount >= 0.95) return 'exact';
+  if (confidence >= 0.70) return 'fuzzy';
+  return 'partial';
+}
+
+function runMatching(invoices, transactions) {
+  const minConf = (parseInt(document.getElementById('cfg-min-conf')?.value) || 60) / 100;
+  const dateTol = parseInt(document.getElementById('cfg-date-tol')?.value) || 5;
+  const candidates = [];
+
+  for (const inv of invoices) {
+    for (const txn of transactions) {
+      const dateDiff = Math.abs((new Date(inv.invoice_date) - new Date(txn.transaction_date)) / 86400000);
+      if (dateDiff > dateTol * 2.5) continue;
+      const amtDiff = Math.abs(inv.invoice_amount - txn.amount) / Math.abs(inv.invoice_amount || 1);
+      if (amtDiff > 0.15 && Math.abs(inv.invoice_amount - txn.amount) > 5) continue;
+
+      const features = computeFeatures(inv, txn);
+      const confidence = computeConfidence(features);
+      candidates.push({ inv, txn, features, confidence });
+    }
+  }
+
+  candidates.sort((a, b) => b.confidence - a.confidence);
+
+  const usedInv = new Set(), usedTxn = new Set();
+  const matches = [];
+
+  for (const c of candidates) {
+    if (c.confidence < minConf) continue;
+    if (usedInv.has(c.inv.id) || usedTxn.has(c.txn.id)) continue;
+    usedInv.add(c.inv.id);
+    usedTxn.add(c.txn.id);
+    matches.push({
+      id: 'M-' + Date.now() + '-' + Math.random().toString(36).substr(2, 5),
+      invoice_id: c.inv.id,
+      transaction_id: c.txn.id,
+      confidence: Math.round(c.confidence * 10000) / 10000,
+      match_type: classifyMatch(c.confidence, c.features),
+      amount_score: Math.round(c.features.amount * 10000) / 10000,
+      date_score: Math.round(c.features.date * 10000) / 10000,
+      vendor_score: Math.round(c.features.vendor * 10000) / 10000,
+      invoice_number_score: Math.round(c.features.invNum * 10000) / 10000,
+      status: 'pending',
+      reviewed_by: null,
+      reviewed_at: null,
+      created_at: new Date().toISOString(),
+    });
+  }
+  return matches;
+}
+
+// ══════════════════════════════════════════════════════════════
+// ML FEEDBACK LOOP
+// ══════════════════════════════════════════════════════════════
+function trainFromFeedback() {
+  if (STATE.feedback.length < 10) return null;
+
+  const features = ['amount_score', 'date_score', 'vendor_score', 'invoice_number_score'];
+  // Simple logistic-regression-inspired weight update
+  const sums = { amount: 0, date: 0, vendor: 0, invNum: 0 };
+  const keys = ['amount', 'date', 'vendor', 'invNum'];
+  const featKeys = ['amount_score', 'date_score', 'vendor_score', 'invoice_number_score'];
+
+  let correctCount = 0;
+
+  for (const fb of STATE.feedback) {
+    const label = fb.label; // 1 = correct, 0 = incorrect
+    if (label === 1) correctCount++;
+    for (let i = 0; i < keys.length; i++) {
+      sums[keys[i]] += fb[featKeys[i]] * (label === 1 ? 1 : -0.5);
+    }
+  }
+
+  // Normalize to get new weights
+  const total = Object.values(sums).reduce((a, b) => a + Math.max(0, b), 0);
+  if (total > 0) {
+    for (const k of keys) {
+      STATE.modelWeights[k] = Math.max(0.05, Math.max(0, sums[k]) / total);
+    }
+    // Renormalize
+    const wTotal = Object.values(STATE.modelWeights).reduce((a, b) => a + b, 0);
+    for (const k of keys) STATE.modelWeights[k] /= wTotal;
+  }
+
+  STATE.modelTrained = true;
+  const accuracy = correctCount / STATE.feedback.length;
+  return { accuracy: Math.round(accuracy * 10000) / 10000, samples: STATE.feedback.length };
+}
+
+// ══════════════════════════════════════════════════════════════
+// SAMPLE DATA GENERATION
+// ══════════════════════════════════════════════════════════════
+const VENDOR_PAIRS = [
+  ['Acme Corporation', 'ACME CORP PAYMENT'],
+  ['TechFlow Solutions', 'TECHFLOW SOL ACH'],
+  ['Global Supplies Inc', 'GLOBAL SUPPLIES INC'],
+  ['Metro Office Products', 'METRO OFFICE PRD'],
+  ['CloudNet Services', 'CLOUDNET SVC'],
+  ['Pinnacle Consulting', 'PINNACLE CONS'],
+  ['Redwood Logistics', 'REDWOOD LOGISTICS'],
+  ['Summit Financial Group', 'SUMMIT FIN GRP'],
+  ['BluePeak Technology', 'BLUPEAK TECH'],
+  ['Harbor View Properties', 'HARBOR VIEW PROP'],
+  ['Atlas Manufacturing', 'ATLAS MFG CO'],
+  ['SilverLine Marketing', 'SILVERLINE MKTG'],
+  ['Quantum Data Systems', 'QUANTUM DATA SYS'],
+  ['Evergreen Energy Solutions', 'EVERGREEN ENERGY'],
+  ['Pacific Rim Trading', 'PACIFIC RIM TR'],
+  ['Diamond Print Services', 'DIAMOND PRINT SVC'],
+  ['Ironclad Security', 'IRONCLAD SEC LLC'],
+  ['NovaStar Recruitment', 'NOVASTAR REC'],
+  ['Bridgepoint Legal', 'BRIDGEPOINT LEGAL'],
+  ['Coastal Catering Co', 'COASTAL CATERING'],
+  ['Vanguard Insurance', 'VANGUARD INS'],
+  ['Precision Engineering', 'PRECISION ENG'],
+  ['Horizon Healthcare', 'HORIZON HLTH'],
+  ['Keystone Accounting', 'KEYSTONE ACCTG'],
+  ['Pioneer Research Labs', 'PIONEER RES LAB'],
+  ['Sterling Office Furniture', 'STERLING OFC FURN'],
+  ['Apex Digital Agency', 'APEX DIGITAL AGY'],
+  ['Trinity Construction', 'TRINITY CONST'],
+  ['Omega Shipping Co', 'OMEGA SHIPPING'],
+  ['Zenith HR Solutions', 'ZENITH HR SOL'],
+  ['Cascade Software Dev', 'CASCADE SW DEV'],
+  ['Bayside Cleaning Services', 'BAYSIDE CLEANING'],
+  ['Cornerstone Advisory', 'CORNERSTONE ADV'],
+  ['Liberty Tax Services', 'LIBERTY TAX SVC'],
+  ['Majestic Landscaping', 'MAJESTIC LAND'],
+  ['Falcon Fleet Management', 'FALCON FLEET'],
+  ['Beacon Training Institute', 'BEACON TRAINING'],
+  ['Orion Office Supplies', 'ORION OFC SUP'],
+  ['Prism Photography', 'PRISM PHOTO'],
+  ['Reliable Repairs Inc', 'RELIABLE REPAIRS'],
+  ['Sunrise Staffing', 'SUNRISE STAFFING'],
+  ['Titan Telecom', 'TITAN TELECOM'],
+  ['Unity Uniforms', 'UNITY UNIFORMS'],
+  ['Velocity Vehicle Leasing', 'VELOCITY VEH LEASE'],
+  ['Wavelength Audio Visual', 'WAVELENGTH AV'],
+  ['Xpress Delivery', 'XPRESS DELIVERY'],
+  ['Yellowstone Plumbing', 'YELLOWSTONE PLUMB'],
+  ['Zephyr Wind Energy', 'ZEPHYR WIND ENRGY'],
+  ['Alliance Automation', 'ALLIANCE AUTO'],
+  ['Brightway Education', 'BRIGHTWAY EDU'],
+];
+
+const BANK_PATTERNS = [
+  (n) => n,
+  (n) => n + ' PAYMENT',
+  (n) => n + ' REF:' + (100000 + Math.floor(Math.random() * 900000)),
+  (n) => 'ACH DEBIT ' + n,
+  (n) => n + ' ' + ['NYC', 'LA', 'CHI', 'SF', 'BOS'][Math.floor(Math.random() * 5)],
+  (n) => 'DEBIT CARD ' + n,
+  (n) => n + ' INV Pmt',
+];
+
+const UNMATCHED_VENDORS = [
+  'STARBUCKS #1234', 'SHELL OIL STATION', 'UBER *TRIP',
+  'AMAZON MKTPLACE', 'NETFLIX SUBSCRIPTION', 'SPOTIFY PREMIUM',
+  'WALMART GROCERY', 'HOME DEPOT #456', 'TARGET STORES',
+  'COSTCO WHSE #789', 'CVS PHARMACY', 'DELTA AIRLINES',
+  'MARRIOTT HOTEL', 'AVIS RENTAL CAR', 'FEDEX SHIPPING',
+  'PERSONAL TRANSFER', 'ATM WITHDRAWAL', 'INTEREST PAYMENT',
+  'BANK FEE', 'VENMO PAYMENT',
+];
+
+function randomDate(start, end) {
+  return new Date(start.getTime() + Math.random() * (end.getTime() - start.getTime()));
+}
+
+function formatDate(d) {
+  return d.toISOString().split('T')[0];
+}
+
+function generateSampleData() {
+  const seed = 42;
+  let rng = seed;
+  function rand() { rng = (rng * 16807) % 2147483647; return (rng - 1) / 2147483646; }
+
+  const startDate = new Date('2025-01-01');
+  const endDate = new Date('2025-06-30');
+  const invoices = [];
+  const transactions = [];
+
+  // Generate 200 invoices
+  for (let i = 0; i < 200; i++) {
+    const vp = VENDOR_PAIRS[i % VENDOR_PAIRS.length];
+    const amount = Math.round((150 + rand() * 24850) * 100) / 100;
+    const invDate = randomDate(startDate, endDate);
+    const dueDate = new Date(invDate);
+    dueDate.setDate(dueDate.getDate() + [15, 30, 45, 60][Math.floor(rand() * 4)]);
+    invoices.push({
+      id: 'INV-' + (1000 + Math.floor(rand() * 9000)) + '-' + String(i + 1).padStart(4, '0'),
+      vendor_name: vp[0],
+      invoice_amount: amount,
+      invoice_date: formatDate(invDate),
+      due_date: formatDate(dueDate),
+      description: 'Services rendered - ' + vp[0],
+      status: 'pending',
+    });
+  }
+
+  // Generate matched transactions (70%)
+  const matchedCount = 140;
+  const shuffled = [...invoices].sort(() => rand() - 0.5);
+  const matchedInvoices = shuffled.slice(0, matchedCount);
+
+  for (let i = 0; i < matchedCount; i++) {
+    const inv = matchedInvoices[i];
+    const vp = VENDOR_PAIRS.find(v => v[0] === inv.vendor_name) || VENDOR_PAIRS[0];
+    const dateOffset = Math.floor(rand() * 6);
+    const txnDate = new Date(inv.invoice_date);
+    txnDate.setDate(txnDate.getDate() + dateOffset);
+
+    let amount = inv.invoice_amount;
+    const r = rand();
+    if (r > 0.85) amount = Math.round((amount + (rand() - 0.5) * 4) * 100) / 100;
+    else if (r > 0.70) amount = Math.round(amount * (0.98 + rand() * 0.04) * 100) / 100;
+
+    const pattern = BANK_PATTERNS[Math.floor(rand() * BANK_PATTERNS.length)];
+    transactions.push({
+      id: 'TXN-' + (100000 + Math.floor(rand() * 900000)),
+      description: pattern(vp[1]),
+      amount: amount,
+      transaction_date: formatDate(txnDate),
+      bank_account: '****' + (1000 + Math.floor(rand() * 9000)),
+    });
+  }
+
+  // Generate unmatched transactions
+  for (let i = 0; i < 60; i++) {
+    transactions.push({
+      id: 'TXN-' + (100000 + Math.floor(rand() * 900000)),
+      description: UNMATCHED_VENDORS[Math.floor(rand() * UNMATCHED_VENDORS.length)],
+      amount: Math.round((5 + rand() * 495) * 100) / 100,
+      transaction_date: formatDate(randomDate(startDate, endDate)),
+      bank_account: '****' + (1000 + Math.floor(rand() * 9000)),
+    });
+  }
+
+  // Shuffle transactions
+  transactions.sort(() => rand() - 0.5);
+
+  // Add some duplicates
+  for (let i = 0; i < 5; i++) {
+    const orig = invoices[Math.floor(rand() * 180)];
+    const dup = { ...orig };
+    dup.id = orig.id + '-DUP';
+    const d = new Date(orig.invoice_date);
+    d.setDate(d.getDate() + 1 + Math.floor(rand() * 3));
+    dup.invoice_date = formatDate(d);
+    invoices.push(dup);
+  }
+
+  STATE.invoices = invoices;
+  STATE.transactions = transactions;
+  STATE.matches = [];
+  STATE.feedback = [];
+  saveState();
+  toast(`Generated ${invoices.length} invoices and ${transactions.length} transactions`, 'success');
+  refreshDashboard();
+}
+
+// ══════════════════════════════════════════════════════════════
+// CSV PARSING
+// ══════════════════════════════════════════════════════════════
+function parseCSV(text) {
+  const lines = text.trim().split('\n');
+  if (lines.length < 2) return [];
+  const headers = lines[0].split(',').map(h => h.trim().replace(/"/g, ''));
+  return lines.slice(1).map(line => {
+    const vals = line.split(',').map(v => v.trim().replace(/"/g, ''));
+    const obj = {};
+    headers.forEach((h, i) => obj[h] = vals[i] || '');
+    return obj;
+  });
+}
+
+function handleDragOver(e) { e.preventDefault(); e.currentTarget.classList.add('dragover'); }
+function handleDragLeave(e) { e.currentTarget.classList.remove('dragover'); }
+
+function handleDrop(e, type) {
+  e.preventDefault();
+  e.currentTarget.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file) processCSV(file, type);
+}
+
+function handleFileSelect(e, type) {
+  const file = e.target.files[0];
+  if (file) processCSV(file, type);
+  e.target.value = '';
+}
+
+function processCSV(file, type) {
+  const zone = document.getElementById('uz-' + type);
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const rows = parseCSV(e.target.result);
+      let count = 0;
+      if (type === 'invoices') {
+        for (const r of rows) {
+          if (!r.invoice_id) continue;
+          STATE.invoices.push({
+            id: r.invoice_id,
+            vendor_name: r.vendor_name || '',
+            invoice_amount: parseFloat(r.invoice_amount || r.amount || 0),
+            invoice_date: r.invoice_date || r.date || '',
+            due_date: r.due_date || '',
+            description: r.description || '',
+            status: 'pending',
+          });
+          count++;
+        }
+      } else {
+        for (const r of rows) {
+          if (!r.transaction_id) continue;
+          STATE.transactions.push({
+            id: r.transaction_id,
+            description: r.description || '',
+            amount: parseFloat(r.amount || 0),
+            transaction_date: r.transaction_date || r.date || '',
+            bank_account: r.bank_account || '',
+          });
+          count++;
+        }
+      }
+      saveState();
+      zone.classList.add('success');
+      zone.querySelector('h4').textContent = `✓ ${count} ${type} loaded`;
+      zone.querySelector('p').textContent = 'Click to upload more';
+      toast(`Loaded ${count} ${type}`, 'success');
+      setTimeout(() => {
+        zone.classList.remove('success');
+        zone.querySelector('h4').textContent = type === 'invoices' ? 'Drop invoice CSV here' : 'Drop transaction CSV here';
+        zone.querySelector('p').textContent = 'or click to browse files';
+      }, 3000);
+    } catch (err) {
+      zone.classList.add('error');
+      toast('Failed to parse CSV: ' + err.message, 'error');
+      setTimeout(() => zone.classList.remove('error'), 3000);
+    }
+  };
+  reader.readAsText(file);
+}
+
+// ══════════════════════════════════════════════════════════════
+// AUTO-MATCH
+// ══════════════════════════════════════════════════════════════
+function runAutoMatch() {
+  if (STATE.invoices.length === 0 || STATE.transactions.length === 0) {
+    toast('Upload invoices and transactions first', 'error');
+    return;
+  }
+
+  const btn = document.getElementById('btn-match');
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner"></div> Matching...';
+
+  setTimeout(() => {
+    const startTime = performance.now();
+    const newMatches = runMatching(STATE.invoices, STATE.transactions);
+    const elapsed = ((performance.now() - startTime) / 1000).toFixed(2);
+
+    STATE.matches = newMatches;
+    saveState();
+
+    const high = newMatches.filter(m => m.confidence >= 0.85).length;
+    const med = newMatches.filter(m => m.confidence >= 0.60 && m.confidence < 0.85).length;
+    const low = newMatches.filter(m => m.confidence < 0.60).length;
+
+    btn.disabled = false;
+    btn.innerHTML = `<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg> Run Auto-Match`;
+
+    toast(`Found ${newMatches.length} matches (${high} high, ${med} medium, ${low} low) in ${elapsed}s`, 'success');
+    refreshDashboard();
+  }, 100);
+}
+
+// ══════════════════════════════════════════════════════════════
+// MODEL TRAINING
+// ══════════════════════════════════════════════════════════════
+function trainModel() {
+  const btn = document.getElementById('btn-train');
+  if (STATE.feedback.length < 10) {
+    toast(`Need at least 10 feedback samples. Currently have ${STATE.feedback.length}. Review matches to provide feedback.`, 'info');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner"></div> Training...';
+
+  setTimeout(() => {
+    const result = trainFromFeedback();
+    btn.disabled = false;
+    btn.innerHTML = `<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zM12 6v6l4 2"/></svg> Train Model`;
+
+    if (result) {
+      saveState();
+      toast(`Model trained! Accuracy: ${(result.accuracy * 100).toFixed(1)}% (${result.samples} samples)`, 'success');
+    }
+  }, 200);
+}
+
+// ══════════════════════════════════════════════════════════════
+// REVIEW MATCHES
+// ══════════════════════════════════════════════════════════════
+function reviewMatch(matchId, action) {
+  const match = STATE.matches.find(m => m.id === matchId);
+  if (!match) return;
+
+  match.status = action === 'approve' ? 'approved' : 'rejected';
+  match.reviewed_by = 'user';
+  match.reviewed_at = new Date().toISOString();
+
+  // Record feedback
+  STATE.feedback.push({
+    match_id: matchId,
+    amount_score: match.amount_score,
+    date_score: match.date_score,
+    vendor_score: match.vendor_score,
+    invoice_number_score: match.invoice_number_score,
+    label: action === 'approve' ? 1 : 0,
+  });
+
+  saveState();
+  renderReviewTable();
+  toast(`Match ${match.status}`, action === 'approve' ? 'success' : 'info');
+}
+
+// ══════════════════════════════════════════════════════════════
+// RENDER: DASHBOARD
+// ══════════════════════════════════════════════════════════════
+function refreshDashboard() {
+  const invCount = STATE.invoices.length;
+  const txnCount = STATE.transactions.length;
+  const matchCount = STATE.matches.length;
+  const approved = STATE.matches.filter(m => m.status === 'approved').length;
+  const pending = STATE.matches.filter(m => m.status === 'pending').length;
+  const rejected = STATE.matches.filter(m => m.status === 'rejected').length;
+  const avgConf = matchCount > 0 ? STATE.matches.reduce((s, m) => s + m.confidence, 0) / matchCount : 0;
+  const matchRate = invCount > 0 ? (approved / invCount * 100) : 0;
+
+  // Stats Cards
+  document.getElementById('stats-grid').innerHTML = `
+    <div class="stat-card cyan fade-in fade-in-d1">
+      <div class="stat-icon cyan">📄</div>
+      <div class="stat-label">Total Invoices</div>
+      <div class="stat-value">${invCount}</div>
+      <div class="stat-sub">${txnCount} transactions loaded</div>
+    </div>
+    <div class="stat-card green fade-in fade-in-d2">
+      <div class="stat-icon green">✓</div>
+      <div class="stat-label">Matched</div>
+      <div class="stat-value">${approved}</div>
+      <div class="stat-sub">${matchRate.toFixed(1)}% match rate</div>
+    </div>
+    <div class="stat-card amber fade-in fade-in-d3">
+      <div class="stat-icon amber">⏳</div>
+      <div class="stat-label">Pending Review</div>
+      <div class="stat-value">${pending}</div>
+      <div class="stat-sub">${rejected} rejected</div>
+    </div>
+    <div class="stat-card purple fade-in fade-in-d4">
+      <div class="stat-icon purple">🎯</div>
+      <div class="stat-label">Avg Confidence</div>
+      <div class="stat-value">${(avgConf * 100).toFixed(1)}%</div>
+      <div class="stat-sub">${matchCount} total matches</div>
+    </div>
+  `;
+
+  // Charts
+  renderCharts(approved, pending, rejected);
+}
+
+function renderCharts(approved, pending, rejected) {
+  const total = approved + pending + rejected;
+
+  document.getElementById('charts-grid').innerHTML = `
+    <div class="card">
+      <div class="card-header"><h3>Match Status Distribution</h3></div>
+      <div class="card-body">
+        <div class="chart-container"><canvas id="chart-status"></canvas></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h3>Confidence Distribution</h3></div>
+      <div class="card-body">
+        <div class="chart-container"><canvas id="chart-confidence"></canvas></div>
+      </div>
+    </div>
+  `;
+
+  // Donut chart
+  if (total > 0) {
+    drawDonut('chart-status', [
+      { label: 'Approved', value: approved, color: '#10b981' },
+      { label: 'Pending', value: pending, color: '#f59e0b' },
+      { label: 'Rejected', value: rejected, color: '#ef4444' },
+    ].filter(d => d.value > 0));
+  } else {
+    drawEmptyChart('chart-status', 'No match data yet');
+  }
+
+  // Confidence bar chart
+  const high = STATE.matches.filter(m => m.confidence >= 0.85).length;
+  const med = STATE.matches.filter(m => m.confidence >= 0.60 && m.confidence < 0.85).length;
+  const low = STATE.matches.filter(m => m.confidence < 0.60).length;
+  drawBar('chart-confidence', [
+    { label: 'High (≥85%)', value: high, color: '#10b981' },
+    { label: 'Medium (60-84%)', value: med, color: '#f59e0b' },
+    { label: 'Low (<60%)', value: low, color: '#ef4444' },
+  ]);
+}
+
+function drawDonut(canvasId, data) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = 250 * dpr;
+  canvas.style.width = rect.width + 'px';
+  canvas.style.height = '250px';
+  ctx.scale(dpr, dpr);
+
+  const w = rect.width, h = 250;
+  const cx = w / 2, cy = h / 2 - 10;
+  const outerR = Math.min(w, h) / 2 - 30;
+  const innerR = outerR * 0.62;
+  const total = data.reduce((s, d) => s + d.value, 0);
+
+  let startAngle = -Math.PI / 2;
+  for (const d of data) {
+    const sliceAngle = (d.value / total) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, outerR, startAngle, startAngle + sliceAngle);
+    ctx.arc(cx, cy, innerR, startAngle + sliceAngle, startAngle, true);
+    ctx.closePath();
+    ctx.fillStyle = d.color;
+    ctx.fill();
+    // Gap
+    ctx.beginPath();
+    ctx.arc(cx, cy, outerR + 1, startAngle + sliceAngle - 0.02, startAngle + sliceAngle + 0.02);
+    ctx.arc(cx, cy, innerR - 1, startAngle + sliceAngle + 0.02, startAngle + sliceAngle - 0.02, true);
+    ctx.closePath();
+    ctx.fillStyle = '#0a1628';
+    ctx.fill();
+    startAngle += sliceAngle;
+  }
+
+  // Center text
+  ctx.fillStyle = '#fff';
+  ctx.font = '700 28px "JetBrains Mono"';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(total, cx, cy - 8);
+  ctx.fillStyle = '#64748b';
+  ctx.font = '500 11px Inter';
+  ctx.fillText('total matches', cx, cy + 14);
+
+  // Legend
+  let ly = h - 20;
+  ctx.font = '500 11px Inter';
+  const legendX = w / 2 - (data.length * 80) / 2;
+  data.forEach((d, i) => {
+    const x = legendX + i * 90;
+    ctx.fillStyle = d.color;
+    ctx.beginPath();
+    ctx.arc(x, ly, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#94a3b8';
+    ctx.textAlign = 'left';
+    ctx.fillText(`${d.label} (${d.value})`, x + 8, ly + 4);
+  });
+}
+
+function drawBar(canvasId, data) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = 250 * dpr;
+  canvas.style.width = rect.width + 'px';
+  canvas.style.height = '250px';
+  ctx.scale(dpr, dpr);
+
+  const w = rect.width, h = 250;
+  const maxVal = Math.max(...data.map(d => d.value), 1);
+  const barW = Math.min(60, (w - 80) / data.length - 20);
+  const startX = (w - data.length * (barW + 20)) / 2 + 10;
+  const chartH = h - 70;
+
+  // Grid lines
+  ctx.strokeStyle = '#1a3050';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = 30 + (chartH / 4) * i;
+    ctx.beginPath();
+    ctx.moveTo(startX - 10, y);
+    ctx.lineTo(w - startX + 10, y);
+    ctx.stroke();
+    ctx.fillStyle = '#475569';
+    ctx.font = '400 10px "JetBrains Mono"';
+    ctx.textAlign = 'right';
+    ctx.fillText(Math.round(maxVal - (maxVal / 4) * i), startX - 14, y + 4);
+  }
+
+  // Bars
+  data.forEach((d, i) => {
+    const x = startX + i * (barW + 20);
+    const barH = (d.value / maxVal) * chartH;
+    const y = 30 + chartH - barH;
+
+    // Bar with rounded top
+    ctx.fillStyle = d.color;
+    ctx.beginPath();
+    const r = 6;
+    ctx.moveTo(x, y + r);
+    ctx.arcTo(x, y, x + barW, y, r);
+    ctx.arcTo(x + barW, y, x + barW, y + barH, r);
+    ctx.lineTo(x + barW, 30 + chartH);
+    ctx.lineTo(x, 30 + chartH);
+    ctx.closePath();
+    ctx.fill();
+
+    // Glow
+    ctx.shadowColor = d.color;
+    ctx.shadowBlur = 12;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Value
+    ctx.fillStyle = '#fff';
+    ctx.font = '700 13px "JetBrains Mono"';
+    ctx.textAlign = 'center';
+    ctx.fillText(d.value, x + barW / 2, y - 10);
+
+    // Label
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '500 10px Inter';
+    ctx.fillText(d.label, x + barW / 2, h - 15);
+  });
+}
+
+function drawEmptyChart(canvasId, text) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = 250 * dpr;
+  canvas.style.width = rect.width + 'px';
+  canvas.style.height = '250px';
+  ctx.scale(dpr, dpr);
+  ctx.fillStyle = '#475569';
+  ctx.font = '500 13px Inter';
+  ctx.textAlign = 'center';
+  ctx.fillText(text, rect.width / 2, 125);
+}
+
+// ══════════════════════════════════════════════════════════════
+// RENDER: REVIEW TABLE
+// ══════════════════════════════════════════════════════════════
+function renderReviewTable() {
+  const card = document.getElementById('review-card');
+  const confFilter = parseFloat(document.getElementById('confidence-filter').value) || 0;
+  const statusFilter = document.getElementById('status-filter').value;
+
+  let filtered = STATE.matches.filter(m => {
+    if (confFilter > 0 && m.confidence < confFilter) return false;
+    if (statusFilter && m.status !== statusFilter) return false;
+    return true;
+  });
+
+  filtered.sort((a, b) => b.confidence - a.confidence);
+
+  if (STATE.matches.length === 0) {
+    card.innerHTML = `
+      <div class="empty-state">
+        <div class="es-icon">🔍</div>
+        <h3>No matches yet</h3>
+        <p>Upload invoices and transactions, then run Auto-Match from the Dashboard to generate matches.</p>
+      </div>`;
+    return;
+  }
+
+  const confidenceBadge = (score) => {
+    const pct = (score * 100).toFixed(1);
+    const cls = score >= 0.85 ? 'badge-high' : score >= 0.60 ? 'badge-medium' : 'badge-low';
+    return `<span class="badge ${cls}">${pct}%</span>`;
+  };
+
+  const statusBadge = (status) => {
+    const cls = 'badge-' + status;
+    return `<span class="badge ${cls}">${status}</span>`;
+  };
+
+  const typeBadge = (type) => {
+    const cls = 'badge-' + type;
+    return `<span class="badge ${cls}">${type}</span>`;
+  };
+
+  const scoreColor = (s) => s >= 0.8 ? '#10b981' : s >= 0.5 ? '#f59e0b' : '#ef4444';
+
+  let html = `
+    <div class="match-count-bar">
+      <span class="mc-icon">⚡</span>
+      <span class="mc-text"><strong>${filtered.length}</strong> matches shown</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Confidence</th>
+            <th>Invoice</th>
+            <th>Transaction</th>
+            <th>Amount</th>
+            <th>Date</th>
+            <th>Type</th>
+            <th>Status</th>
+            <th style="text-align:right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>`;
+
+  for (const m of filtered) {
+    const inv = STATE.invoices.find(i => i.id === m.invoice_id) || {};
+    const txn = STATE.transactions.find(t => t.id === m.transaction_id) || {};
+    const isExpanded = STATE.expandedMatch === m.id;
+
+    html += `
+      <tr onclick="toggleExpand('${m.id}')" style="${isExpanded ? 'background:var(--surface2)' : ''}">
+        <td>${confidenceBadge(m.confidence)}</td>
+        <td>
+          <div class="td-vendor">${esc(inv.vendor_name || '—')}</div>
+          <div class="td-id">${esc(inv.id || '')}</div>
+        </td>
+        <td>
+          <div style="font-size:.82rem;color:var(--text);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(txn.description || '—')}</div>
+          <div class="td-id">${esc(txn.id || '')}</div>
+        </td>
+        <td>
+          <div class="td-amount">$${(inv.invoice_amount || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}</div>
+          <div style="font-size:.7rem;color:var(--text3);font-family:'JetBrains Mono',monospace">vs $${(txn.amount || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}</div>
+        </td>
+        <td style="font-size:.8rem;color:var(--text2)">${inv.invoice_date || '—'}</td>
+        <td>${typeBadge(m.match_type)}</td>
+        <td>${statusBadge(m.status)}</td>
+        <td style="text-align:right">
+          ${m.status === 'pending' ? `
+            <button class="btn btn-success btn-sm" onclick="event.stopPropagation();reviewMatch('${m.id}','approve')" title="Approve">✓</button>
+            <button class="btn btn-danger btn-sm" onclick="event.stopPropagation();reviewMatch('${m.id}','reject')" title="Reject" style="margin-left:4px">✗</button>
+          ` : ''}
+        </td>
+      </tr>`;
+
+    if (isExpanded) {
+      html += `
+        <tr class="expanded-row">
+          <td colspan="8">
+            <div class="expanded-content">
+              <div class="expanded-section">
+                <h4>Score Breakdown</h4>
+                <div class="score-bar">
+                  <span class="label">Amount</span>
+                  <div class="bar"><div class="fill" style="width:${m.amount_score * 100}%;background:${scoreColor(m.amount_score)}"></div></div>
+                  <span class="val">${(m.amount_score * 100).toFixed(0)}%</span>
+                </div>
+                <div class="score-bar">
+                  <span class="label">Date</span>
+                  <div class="bar"><div class="fill" style="width:${m.date_score * 100}%;background:${scoreColor(m.date_score)}"></div></div>
+                  <span class="val">${(m.date_score * 100).toFixed(0)}%</span>
+                </div>
+                <div class="score-bar">
+                  <span class="label">Vendor</span>
+                  <div class="bar"><div class="fill" style="width:${m.vendor_score * 100}%;background:${scoreColor(m.vendor_score)}"></div></div>
+                  <span class="val">${(m.vendor_score * 100).toFixed(0)}%</span>
+                </div>
+                <div class="score-bar">
+                  <span class="label">Invoice #</span>
+                  <div class="bar"><div class="fill" style="width:${m.invoice_number_score * 100}%;background:${scoreColor(m.invoice_number_score)}"></div></div>
+                  <span class="val">${(m.invoice_number_score * 100).toFixed(0)}%</span>
+                </div>
+              </div>
+              <div class="expanded-section">
+                <h4>Details</h4>
+                <div class="detail-row"><span class="k">Match Type</span><span class="v" style="text-transform:capitalize">${m.match_type}</span></div>
+                <div class="detail-row"><span class="k">Invoice Date</span><span class="v">${inv.invoice_date || '—'}</span></div>
+                <div class="detail-row"><span class="k">Transaction Date</span><span class="v">${txn.transaction_date || '—'}</span></div>
+                <div class="detail-row"><span class="k">Amount Diff</span><span class="v">$${Math.abs((inv.invoice_amount || 0) - (txn.amount || 0)).toFixed(2)}</span></div>
+                ${m.reviewed_by ? `<div class="detail-row"><span class="k">Reviewed By</span><span class="v">${m.reviewed_by}</span></div>` : ''}
+                ${m.reviewed_at ? `<div class="detail-row"><span class="k">Reviewed At</span><span class="v">${new Date(m.reviewed_at).toLocaleString()}</span></div>` : ''}
+              </div>
+            </div>
+          </td>
+        </tr>`;
+    }
+  }
+
+  html += '</tbody></table></div>';
+
+  if (filtered.length === 0) {
+    html = `
+      <div class="match-count-bar">
+        <span class="mc-icon">⚡</span>
+        <span class="mc-text"><strong>0</strong> matches shown</span>
+      </div>
+      <div class="empty-state">
+        <div class="es-icon">🔍</div>
+        <h3>No matches match the current filters</h3>
+        <p>Try adjusting the confidence or status filters.</p>
+      </div>`;
+  }
+
+  card.innerHTML = html;
+}
+
+function toggleExpand(matchId) {
+  STATE.expandedMatch = STATE.expandedMatch === matchId ? null : matchId;
+  renderReviewTable();
+}
+
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+// ══════════════════════════════════════════════════════════════
+// DATA MANAGEMENT
+// ══════════════════════════════════════════════════════════════
+function clearAllData() {
+  if (!confirm('Clear all invoices, transactions, and matches? This cannot be undone.')) return;
+  STATE.invoices = [];
+  STATE.transactions = [];
+  STATE.matches = [];
+  STATE.feedback = [];
+  STATE.modelWeights = { amount: 0.35, date: 0.20, vendor: 0.30, invNum: 0.15 };
+  STATE.modelTrained = false;
+  saveState();
+  toast('All data cleared', 'info');
+  refreshDashboard();
+}
+
+function exportData() {
+  const data = JSON.stringify(STATE, null, 2);
+  const blob = new Blob([data], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'invoice-ai-export.json'; a.click();
+  URL.revokeObjectURL(url);
+  toast('Data exported', 'success');
+}
+
+// ══════════════════════════════════════════════════════════════
+// PERSISTENCE
+// ══════════════════════════════════════════════════════════════
+function saveState() {
+  try {
+    localStorage.setItem('invoiceAI', JSON.stringify(STATE));
+  } catch (e) {}
+}
+
+function loadState() {
+  try {
+    const saved = localStorage.getItem('invoiceAI');
+    if (saved) {
+      const data = JSON.parse(saved);
+      Object.assign(STATE, data);
+    }
+  } catch (e) {}
+}
+
+// ══════════════════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════════════════
+loadState();
+refreshDashboard();
+
+// Handle resize for charts
+window.addEventListener('resize', () => {
+  if (STATE.currentPage === 'dashboard') {
+    const approved = STATE.matches.filter(m => m.status === 'approved').length;
+    const pending = STATE.matches.filter(m => m.status === 'pending').length;
+    const rejected = STATE.matches.filter(m => m.status === 'rejected').length;
+    renderCharts(approved, pending, rejected);
+  }
+});
+</script>
+</body>
+</html>
